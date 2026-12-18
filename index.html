@@ -1,0 +1,438 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Puzzle Parking Simulator 3D</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Arial,sans-serif;background:#080d17;color:white;overflow:hidden}
+#game{position:fixed;inset:0}
+canvas{display:block}
+.hud{position:fixed;inset:0;pointer-events:none}
+.topbar{position:absolute;top:18px;left:20px;right:20px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+.logo{font-size:19px;font-weight:900;letter-spacing:1px;text-shadow:0 0 15px #00bfff}
+.logo span{color:#00c8ff}
+.panel{background:#101b2bdc;border:1px solid #34465e;border-radius:12px;padding:12px 16px;backdrop-filter:blur(10px)}
+.stats{display:flex;gap:10px}
+.stat{text-align:center;min-width:75px}
+.stat small{display:block;color:#8ca3bc;font-size:10px;margin-bottom:5px}
+.stat strong{font-size:18px;color:#fff}
+#mission{position:absolute;top:90px;left:20px;width:220px}
+#mission h3{color:#00c8ff;font-size:13px;margin-bottom:8px}
+#mission p{font-size:12px;color:#c7d6e8;line-height:1.6}
+#speedBox{position:absolute;bottom:25px;left:25px}
+#speed{font-size:35px;font-weight:900;color:#00d5ff}
+#speedBox small{color:#9bb0c8}
+#message{position:absolute;top:42%;left:50%;transform:translate(-50%,-50%);font-size:22px;font-weight:900;text-align:center;text-shadow:0 2px 12px #000}
+#message span{color:#00d5ff}
+.controls{position:absolute;bottom:22px;right:22px;display:grid;grid-template-columns:repeat(3,62px);gap:8px;pointer-events:auto}
+.controls button,.actionBtn{border:1px solid #3d607d;background:#13283bdc;color:white;border-radius:13px;font-size:21px;height:57px;cursor:pointer;touch-action:none;box-shadow:0 4px 15px #0008}
+.controls button:active,.actionBtn:active{background:#007da9}
+#gas{background:#006c8d}
+#brake{background:#823c40}
+#actions{position:absolute;bottom:100px;right:22px;display:flex;gap:8px;pointer-events:auto}
+.actionBtn{height:42px;padding:0 13px;font-size:12px;font-weight:bold}
+#restart{position:absolute;top:90px;right:20px;pointer-events:auto}
+#restart button{padding:10px 15px;background:#14283b;color:white;border:1px solid #3d607d;border-radius:9px;cursor:pointer}
+#overlay{position:fixed;inset:0;background:#050b15eF;display:flex;justify-content:center;align-items:center;z-index:10;padding:20px}
+.modal{width:min(440px,100%);background:linear-gradient(145deg,#152b42,#091321);border:1px solid #31516e;border-radius:22px;padding:30px;text-align:center;box-shadow:0 20px 80px #000b}
+.modal h1{font-size:28px;margin-bottom:10px}
+.modal h1 span{color:#00c8ff}
+.modal p{color:#a8bdd2;line-height:1.7;font-size:13px;margin:12px 0 20px}
+.primary{background:linear-gradient(90deg,#008fc5,#00c5e9);border:0;border-radius:10px;padding:14px 25px;color:#00111a;font-weight:900;font-size:15px;cursor:pointer;width:100%}
+#levelInfo{color:#00d5ff;font-size:12px;letter-spacing:2px;margin-bottom:12px}
+@media(max-width:600px){
+ .topbar{top:10px;left:10px;right:10px}.logo{font-size:13px}
+ .panel{padding:9px}.stat{min-width:52px}.stat strong{font-size:14px}
+ #mission{top:72px;left:10px;width:165px;padding:9px}
+ #mission p{font-size:10px}
+ #restart{top:72px;right:10px}
+ #speedBox{left:12px;bottom:18px}
+ #speed{font-size:26px}
+ .controls{right:10px;bottom:12px;grid-template-columns:repeat(3,53px);gap:5px}
+ .controls button{height:49px}
+ #actions{right:10px;bottom:78px}
+ .actionBtn{height:36px;padding:0 9px}
+}
+</style>
+</head>
+<body>
+<div id="game"></div>
+
+<div class="hud">
+ <div class="topbar">
+  <div class="logo">PARKING <span>MASTER 3D</span></div>
+  <div class="stats">
+   <div class="panel stat"><small>LEVEL</small><strong id="level">01/20</strong></div>
+   <div class="panel stat"><small>TIMER</small><strong id="timer">90</strong></div>
+   <div class="panel stat"><small>SCORE</small><strong id="score">0</strong></div>
+  </div>
+ </div>
+
+ <div id="mission" class="panel">
+  <h3>MISSION OBJECTIVE</h3>
+  <p id="missionText">Drive carefully and park inside the highlighted parking space.</p>
+ </div>
+
+ <div id="restart"><button onclick="resetLevel()">↻ RESTART</button></div>
+ <div id="message"></div>
+
+ <div id="speedBox" class="panel">
+  <div id="speed">000</div><small>KM/H</small>
+ </div>
+
+ <div id="actions">
+  <button class="actionBtn" onclick="changeCamera()">CAMERA</button>
+  <button class="actionBtn" onclick="resetLevel()">RESET</button>
+ </div>
+
+ <div class="controls">
+  <div></div><button data-key="up">▲</button><div></div>
+  <button data-key="left">◀</button>
+  <button data-key="down" id="brake">▼</button>
+  <button data-key="right">▶</button>
+  <div></div><button data-key="hand">⏹</button><div></div>
+ </div>
+</div>
+
+<div id="overlay">
+ <div class="modal">
+  <div id="levelInfo">20 PARKING CHALLENGES</div>
+  <h1>PUZZLE <span>PARKING</span></h1>
+  <p>Take control of your sports car. Avoid obstacles, master tight turns and park perfectly in the highlighted bay.</p>
+  <p>WASD / Arrow keys to drive<br>SPACE to brake<br>Complete each mission to unlock the next level.</p>
+  <button class="primary" onclick="startGame()">START ENGINE</button>
+ </div>
+</div>
+
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x91b8d0);
+scene.fog=new THREE.Fog(0x91b8d0,35,105);
+
+const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,250);
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.15;
+document.getElementById('game').appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xe1f4ff,0x526273,2));
+const sun=new THREE.DirectionalLight(0xffffff,2.5);
+sun.position.set(-15,25,15);
+sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);
+sun.shadow.camera.left=-45;sun.shadow.camera.right=45;
+sun.shadow.camera.top=45;sun.shadow.camera.bottom=-45;
+scene.add(sun);
+
+const mat=(color,rough=.8,metal=0)=>new THREE.MeshStandardMaterial({color,roughness:rough,metalness:metal});
+const asphalt=mat(0x343e4b);
+const concrete=mat(0x9caab4);
+const white=mat(0xffffff);
+const yellow=mat(0xffd23f);
+const blue=mat(0x00bfff);
+const dark=mat(0x10151d);
+const red=mat(0xff263d);
+const green=mat(0x29e58c);
+
+function box(parent,x,y,z,w,h,d,material,cast=true){
+ const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);
+ m.position.set(x,y,z);m.castShadow=cast;m.receiveShadow=true;
+ parent.add(m);return m;
+}
+
+const ground=box(scene,0,-.35,0,100,.5,100,mat(0x647c68));
+const lot=box(scene,0,-.08,0,38,.15,38,asphalt,false);
+
+const car=new THREE.Group();
+scene.add(car);
+
+const bodyMat=mat(0xe51b37,.25,.65);
+const glassMat=new THREE.MeshStandardMaterial({color:0x142d40,roughness:.12,metalness:.5});
+box(car,0,.72,0,1.95,.55,3.8,bodyMat);
+box(car,0,1.12,-.15,1.65,.55,1.85,glassMat);
+box(car,0,1.08,1.05,1.72,.2,.85,bodyMat);
+box(car,0,1.08,-1.25,1.72,.2,.75,bodyMat);
+box(car,0,.47,1.95,1.7,.17,.18,dark);
+box(car,0,.48,-1.95,1.7,.17,.18,dark);
+box(car,-.67,1.48,-.15,.08,.06,1.9,bodyMat);
+box(car,.67,1.48,-.15,.08,.06,1.9,bodyMat);
+
+for(const x of [-.99,.99]){
+ for(const z of [-1.22,1.25]){
+  const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.42,.42,.24,24),dark);
+  wheel.rotation.z=Math.PI/2;wheel.position.set(x,.48,z);
+  wheel.castShadow=true;car.add(wheel);
+  const hub=new THREE.Mesh(new THREE.CylinderGeometry(.19,.19,.25,16),mat(0xaab8c7,.3,.8));
+  hub.rotation.z=Math.PI/2;hub.position.set(x*1.01,.48,z);car.add(hub);
+ }
+}
+for(const x of [-.65,.65]){
+ const head=box(car,x,.82,1.91,.42,.18,.08,mat(0xc9f4ff,.2,.2),false);
+ const tail=box(car,x,.8,-1.91,.4,.15,.08,red,false);
+}
+const spoiler=box(car,0,1.45,-1.7,1.65,.09,.32,dark);
+
+const wheels=[];
+car.traverse(o=>{if(o.geometry?.type==="CylinderGeometry" && o.geometry.parameters.radiusTop===.42)wheels.push(o)});
+
+const obstacles=[];
+function addObstacle(x,z,w=1.4,d=1.4,type='cone'){
+ let obj;
+ if(type==='barrier'){
+  obj=box(scene,x,.45,z,w,.9,d,mat(0xffb52d),true);
+  for(let i=-1;i<=1;i++)box(scene,x+i*w/3,.47,z-.02,.12,.92,d+.03,dark,false);
+ }else if(type==='car'){
+  obj=box(scene,x,.65,z,w,.65,d,mat(0x3c85c8),true);
+  box(scene,x,1.05,z,w*.75,.3,d*.55,glassMat);
+ }else{
+  obj=new THREE.Group();obj.position.set(x,0,z);scene.add(obj);
+  const cone=new THREE.Mesh(new THREE.ConeGeometry(.42,1.05,16),mat(0xff762e));
+  cone.position.y=.52;cone.castShadow=true;obj.add(cone);
+  box(obj,0,.06,0,.85,.12,.85,white,false);
+ }
+ obstacles.push({obj,x,z,w,d});
+ return obj;
+}
+
+let target;
+let targetX=0,targetZ=-10,targetAngle=0;
+let level=1,score=0,time=90,started=false,finished=false;
+let velocity=0,steering=0,collisions=0,cameraMode=0;
+const keys={up:false,down:false,left:false,right:false,hand:false};
+const clock=new THREE.Clock();
+
+function clearLevel(){
+ for(const o of obstacles)scene.remove(o.obj);
+ obstacles.length=0;
+ if(target)scene.remove(target);
+}
+
+function makeTarget(x,z,angle=0){
+ targetX=x;targetZ=z;targetAngle=angle;
+ target=new THREE.Group();
+ target.position.set(x,.015,z);
+ target.rotation.y=angle;
+ scene.add(target);
+ const outline=box(target,0,.02,0,2.5,.035,4.8,green,false);
+ outline.material=mat(0x20ed9c,.5,.1);
+ for(const x of [-1.2,1.2]){
+  box(target,x,.035,0,.08,.05,4.8,white,false);
+ }
+ for(const z of [-2.35,2.35]){
+  box(target,0,.035,z,2.5,.05,.08,white,false);
+ }
+ const marker=new THREE.Mesh(new THREE.ConeGeometry(.35,.8,4),green);
+ marker.position.set(0,.65,0);marker.rotation.x=Math.PI;target.add(marker);
+}
+
+function buildLevel(n){
+ clearLevel();
+ car.position.set(0,0,13);
+ car.rotation.y=0;
+ velocity=0;steering=0;collisions=0;
+ const patterns=[
+  [[-5,3,'cone'],[5,1,'cone'],[-5,-5,'cone'],[5,-7,'cone']],
+  [[-4,2,'barrier'],[4,-2,'barrier'],[-4,-7,'cone']],
+  [[-6,0,'car'],[5,-5,'car'],[0,-7,'barrier']],
+  [[-5,4,'cone'],[-2,0,'cone'],[2,-4,'cone'],[6,-8,'cone']]
+ ];
+ const pattern=patterns[(n-1)%patterns.length];
+ pattern.forEach(([x,z,t])=>addObstacle(x,z,1.5,1.5,t));
+ // Parking goal moves through different positions.
+ const goals=[
+  [0,-12,0],[9,-9,0],[-9,-9,0],[9,7,Math.PI/2],
+  [-9,7,-Math.PI/2],[0,-13,0],[10,0,Math.PI/2],
+  [-10,0,-Math.PI/2],[0,12,Math.PI],[8,-12,0]
+ ];
+ const g=goals[(n-1)%goals.length];
+ makeTarget(g[0],g[1],g[2]);
+ time=90;
+ document.getElementById('level').textContent=String(n).padStart(2,'0')+'/20';
+ document.getElementById('timer').textContent=time;
+ document.getElementById('missionText').textContent=
+  'Level '+n+': Navigate around obstacles and park inside the glowing green bay. Avoid collisions!';
+ document.getElementById('message').innerHTML='';
+}
+
+function startGame(){
+ document.getElementById('overlay').style.display='none';
+ if(!started){started=true;buildLevel(level)}
+}
+
+function resetLevel(){if(started){buildLevel(level)}}
+
+function finishLevel(){
+ if(finished)return;
+ finished=true;
+ velocity=0;
+ const earned=Math.max(100,500-time*2-collisions*50);
+ score+=earned;
+ document.getElementById('score').textContent=score;
+ document.getElementById('message').innerHTML=
+  '<span>PERFECT PARKING!</span><br>+'+earned+' POINTS';
+ setTimeout(()=>{
+  if(level>=20){
+   document.getElementById('overlay').style.display='flex';
+   document.querySelector('.modal').innerHTML=
+    '<div id="levelInfo">CHAMPION DRIVER</div><h1>YOU <span>WON!</span></h1><p>Congratulations! You completed all 20 parking challenges.<br>Final score: '+score+'</p><button class="primary" onclick="location.reload()">PLAY AGAIN</button>';
+  }else{
+   level++;buildLevel(level);finished=false;
+  }
+ },1900);
+}
+
+function failLevel(reason){
+ if(finished)return;
+ finished=true;velocity=0;
+ document.getElementById('message').innerHTML='<span>'+reason+'</span><br>Press RESET to retry';
+}
+
+function update(dt){
+ if(!started||finished)return;
+ if(keys.up)velocity+=8*dt;
+ if(keys.down)velocity-=6*dt;
+ if(keys.hand)velocity*=Math.pow(.03,dt);
+ velocity*=Math.pow(.985,dt);
+ velocity=THREE.MathUtils.clamp(velocity,-7,15);
+
+ if(Math.abs(velocity)>.15){
+  const steerInput=(keys.left?1:0)-(keys.right?1:0);
+  steering=THREE.MathUtils.lerp(steering,steerInput,.13);
+  car.rotation.y+=steering*dt*1.8*Math.sign(velocity);
+  const forward=new THREE.Vector3(Math.sin(car.rotation.y),0,Math.cos(car.rotation.y));
+  car.position.addScaledVector(forward,velocity*dt);
+ }
+ wheels.forEach(w=>w.rotation.x+=velocity*dt*1.5);
+
+ // Boundaries of the parking lot.
+ if(Math.abs(car.position.x)>17 || Math.abs(car.position.z)>17){
+  failLevel('OUT OF BOUNDS');return;
+ }
+
+ // Obstacle collision checks.
+ for(const o of obstacles){
+  const dx=car.position.x-o.x,dz=car.position.z-o.z;
+  if(Math.abs(dx)<o.w/2+1.0 && Math.abs(dz)<o.d/2+1.5){
+   velocity*=-.25;
+   car.position.x-=Math.sin(car.rotation.y)*.35;
+   car.position.z-=Math.cos(car.rotation.y)*.35;
+   collisions++;
+   if(collisions>=5)failLevel('TOO MANY COLLISIONS');
+   break;
+  }
+ }
+
+ // Check if the car is inside the parking area.
+ const dx=car.position.x-targetX,dz=car.position.z-targetZ;
+ const distance=Math.sqrt(dx*dx+dz*dz);
+ let angleDiff=Math.atan2(Math.sin(car.rotation.y-targetAngle),Math.cos(car.rotation.y-targetAngle));
+ if(distance<.65 && Math.abs(angleDiff)<.23 && Math.abs(velocity)<.5){
+  finishLevel();
+ }
+
+ time-=dt;
+ document.getElementById('timer').textContent=Math.ceil(time);
+ if(time<=0)failLevel('TIME UP');
+ document.getElementById('speed').textContent=String(Math.round(Math.abs(velocity)*7)).padStart(3,'0');
+}
+
+function updateCamera(dt){
+ const forward=new THREE.Vector3(Math.sin(car.rotation.y),0,Math.cos(car.rotation.y));
+ const desired=car.position.clone().addScaledVector(forward,-9);
+ desired.y+=cameraMode===0?5.5:11;
+ if(cameraMode===1)desired.z+=4;
+ camera.position.lerp(desired,1-Math.pow(.001,dt));
+ const look=car.position.clone();look.y+=.7;
+ camera.lookAt(look);
+}
+
+function changeCamera(){cameraMode=(cameraMode+1)%2}
+
+function createEnvironment(){
+ // Parking lane markings.
+ for(let x=-16;x<=16;x+=4){
+  box(scene,x,.012,0,.055,.025,35,yellow,false);
+ }
+ for(let z=-16;z<=16;z+=4){
+  box(scene,0,.013,z,35,.025,.055,white,false);
+ }
+ // Roadside walls.
+ for(const x of [-19,19]){
+  box(scene,x,.5,0,.5,1,39,concrete);
+ }
+ for(const z of [-19,19]){
+  box(scene,0,.5,z,39,1,.5,concrete);
+ }
+ // Decorative lamps.
+ for(let x=-16;x<=16;x+=8){
+  for(const z of [-17,17]){
+   box(scene,x,2,z,.12,4,.12,dark);
+   box(scene,x,4,z,.8,.15,.8,mat(0xfff1b5,.3),false);
+  }
+ }
+ // Trees around the area.
+ for(const [x,z] of [[-23,-15],[23,-15],[-23,15],[23,15]]){
+  const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.25,.35,2,8),mat(0x76502f));
+  trunk.position.set(x,1,z);scene.add(trunk);
+  const crown=new THREE.Mesh(new THREE.SphereGeometry(1.7,12,10),mat(0x287c4a));
+  crown.position.set(x,3,z);crown.castShadow=true;scene.add(crown);
+ }
+}
+createEnvironment();
+
+function loop(){
+ requestAnimationFrame(loop);
+ const dt=Math.min(clock.getDelta(),.04);
+ update(dt);updateCamera(dt);
+ renderer.render(scene,camera);
+}
+loop();
+
+window.addEventListener('keydown',e=>{
+ if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();
+ if(e.code==='ArrowUp'||e.code==='KeyW')keys.up=true;
+ if(e.code==='ArrowDown'||e.code==='KeyS')keys.down=true;
+ if(e.code==='ArrowLeft'||e.code==='KeyA')keys.left=true;
+ if(e.code==='ArrowRight'||e.code==='KeyD')keys.right=true;
+ if(e.code==='Space')keys.hand=true;
+});
+window.addEventListener('keyup',e=>{
+ if(e.code==='ArrowUp'||e.code==='KeyW')keys.up=false;
+ if(e.code==='ArrowDown'||e.code==='KeyS')keys.down=false;
+ if(e.code==='ArrowLeft'||e.code==='KeyA')keys.left=false;
+ if(e.code==='ArrowRight'||e.code==='KeyD')keys.right=false;
+ if(e.code==='Space')keys.hand=false;
+});
+
+document.querySelectorAll('[data-key]').forEach(btn=>{
+ const key=btn.dataset.key;
+ const down=e=>{e.preventDefault();keys[key]=true};
+ const up=e=>{e.preventDefault();keys[key]=false};
+ btn.addEventListener('pointerdown',down);
+ btn.addEventListener('pointerup',up);
+ btn.addEventListener('pointerleave',up);
+ btn.addEventListener('pointercancel',up);
+});
+
+window.addEventListener('blur',()=>Object.keys(keys).forEach(k=>keys[k]=false));
+window.addEventListener('resize',()=>{
+ camera.aspect=innerWidth/innerHeight;
+ camera.updateProjectionMatrix();
+ renderer.setSize(innerWidth,innerHeight);
+});
+window.startGame=startGame;
+window.resetLevel=resetLevel;
+window.changeCamera=changeCamera;
+</script>
+</body>
+</html>
